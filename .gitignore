@@ -1,0 +1,32 @@
+# OS and Editor
+.DS_Store
+.idea
+.vscode
+Thumbs.db
+
+# Root ignores
+*.log
+
+# Backend ignores
+backend/.env
+backend/.env.backup
+backend/.env.production
+backend/vendor/
+backend/node_modules/
+backend/public/storage
+backend/storage/*.key
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/framework/cache/*
+backend/storage/logs/*
+!backend/storage/framework/.gitignore
+!backend/storage/framework/sessions/.gitignore
+!backend/storage/framework/views/.gitignore
+!backend/storage/framework/cache/.gitignore
+!backend/storage/logs/.gitignore
+
+# Frontend ignores
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
