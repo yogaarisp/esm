@@ -44,77 +44,73 @@ export function Modal({
           )}
         />
 
-        {/* Content */}
-        <Dialog.Content
+        {/* Flexbox Centered Container */}
+        <div
           className={cn(
-            // Desktop: centered dialog
-            'fixed z-50 bg-white shadow-modal',
-            'data-[state=open]:animate-in data-[state=closed]:animate-out',
-            'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-            'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-            'focus:outline-none',
-
-            // Mobile sheet behavior (slides up from bottom)
-            mobileSheet ? [
-              // Mobile: bottom sheet
-              'sm:left-[50%] sm:top-[50%] sm:translate-x-[-50%] sm:translate-y-[-50%]',
-              'sm:rounded-2xl sm:w-full',
-              'sm:data-[state=closed]:slide-out-to-left-1/2 sm:data-[state=open]:slide-in-from-left-1/2',
-              'sm:data-[state=closed]:slide-out-to-top-[48%] sm:data-[state=open]:slide-in-from-top-[48%]',
-
-              // Mobile positioning
-              'max-sm:bottom-0 max-sm:left-0 max-sm:right-0 max-sm:top-auto',
-              'max-sm:rounded-t-3xl max-sm:rounded-b-none',
-              'max-sm:data-[state=open]:slide-in-from-bottom-[20%]',
-              'max-sm:data-[state=closed]:slide-out-to-bottom-full',
-            ] : [
-              'left-[50%] top-[50%] translate-x-[-50%] translate-y-[-50%]',
-              'rounded-2xl w-full',
-              'data-[state=closed]:slide-out-to-left-1/2 data-[state=open]:slide-in-from-left-1/2',
-              'data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-top-[48%]',
-            ],
-
-            'max-h-[90vh] overflow-y-auto',
-            sizeClasses[size],
-            className
+            'fixed inset-0 z-50 flex p-4 sm:p-6 overflow-y-auto pointer-events-none',
+            mobileSheet
+              ? 'items-end sm:items-center justify-center max-sm:p-0'
+              : 'items-center justify-center'
           )}
         >
-          {/* Mobile drag handle indicator */}
-          {mobileSheet && (
-            <div className="sm:hidden flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 bg-gray-300 rounded-full" />
-            </div>
-          )}
+          {/* Content */}
+          <Dialog.Content
+            className={cn(
+              'pointer-events-auto w-full bg-white shadow-modal focus:outline-none max-h-[90vh] overflow-y-auto duration-200',
+              'data-[state=open]:animate-in data-[state=closed]:animate-out',
+              'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+              'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
 
-          {/* Header */}
-          {(title || description) && (
-            <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100">
-              <div className="min-w-0 pr-4">
-                {title && (
-                  <Dialog.Title className="text-base font-bold text-gray-900 leading-snug">
-                    {title}
-                  </Dialog.Title>
-                )}
-                {description && (
-                  <Dialog.Description className="mt-0.5 text-sm text-gray-500">
-                    {description}
-                  </Dialog.Description>
-                )}
+              mobileSheet ? [
+                'sm:rounded-2xl',
+                'max-sm:rounded-t-3xl max-sm:rounded-b-none',
+                'max-sm:data-[state=open]:slide-in-from-bottom-full',
+                'max-sm:data-[state=closed]:slide-out-to-bottom-full',
+              ] : [
+                'rounded-2xl',
+              ],
+
+              sizeClasses[size],
+              className
+            )}
+          >
+            {/* Mobile drag handle indicator */}
+            {mobileSheet && (
+              <div className="sm:hidden flex justify-center pt-3 pb-1">
+                <div className="w-10 h-1 bg-gray-300 rounded-full" />
               </div>
-              <Dialog.Close asChild>
-                <button
-                  className="flex-shrink-0 p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                  aria-label="Tutup"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </Dialog.Close>
-            </div>
-          )}
+            )}
 
-          {/* Body */}
-          <div className="px-6 py-5">{children}</div>
-        </Dialog.Content>
+            {/* Header */}
+            {(title || description) && (
+              <div className="flex items-start justify-between px-6 py-4 border-b border-gray-100">
+                <div className="min-w-0 pr-4">
+                  {title && (
+                    <Dialog.Title className="text-base font-bold text-gray-900 leading-snug">
+                      {title}
+                    </Dialog.Title>
+                  )}
+                  {description && (
+                    <Dialog.Description className="mt-0.5 text-sm text-gray-500">
+                      {description}
+                    </Dialog.Description>
+                  )}
+                </div>
+                <Dialog.Close asChild>
+                  <button
+                    className="flex-shrink-0 p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    aria-label="Tutup"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </Dialog.Close>
+              </div>
+            )}
+
+            {/* Body */}
+            <div className="px-6 py-5">{children}</div>
+          </Dialog.Content>
+        </div>
       </Dialog.Portal>
     </Dialog.Root>
   )
