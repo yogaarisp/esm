@@ -1,44 +1,60 @@
-import { Sparkles, Clock, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
+import { Layers, ChevronRight, Settings } from 'lucide-react'
+
+const settingMenus = [
+  {
+    icon: Layers,
+    label: 'Jenis Layanan',
+    description: 'Kelola kategori jenis layanan untuk paket (Video Documentation, Live Streaming, dll)',
+    to: '/settings/service-types',
+    color: 'bg-blue-50 text-blue-600',
+  },
+]
 
 export function SettingsPage() {
   const navigate = useNavigate()
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Pengaturan</h1>
-          <p className="text-xs text-gray-500 mt-0.5">Konfigurasi sistem Enway Sport</p>
+          <h1 className="page-title">Pengaturan Sistem</h1>
+          <p className="text-sm text-gray-500 mt-1">Konfigurasi master data dan pengaturan aplikasi</p>
         </div>
       </div>
 
-      {/* Centered Coming Soon Card */}
-      <div className="card py-16 px-6 text-center max-w-xl mx-auto space-y-4 shadow-card">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-50 border border-brand-100 text-brand-600 shadow-xs mb-2">
-          <Sparkles className="h-8 w-8 animate-pulse" />
-        </div>
+      {/* Menu cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {settingMenus.map((menu) => (
+          <button
+            key={menu.to}
+            onClick={() => navigate(menu.to)}
+            className="card text-left hover:shadow-card-hover transition-all duration-150 hover:-translate-y-0.5 group"
+          >
+            <div className="flex items-start gap-4">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${menu.color}`}>
+                <menu.icon className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-gray-900 group-hover:text-brand-700 transition-colors">
+                  {menu.label}
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
+                  {menu.description}
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-brand-500 flex-shrink-0 mt-0.5 transition-colors" />
+            </div>
+          </button>
+        ))}
 
-        <div className="space-y-1.5">
-          <Badge variant="indigo" dot pulse className="mb-2">
-            Coming Soon
-          </Badge>
-          <h2 className="text-xl font-bold text-gray-900">Halaman Segera Hadir</h2>
-          <p className="text-sm text-gray-500 max-w-md mx-auto leading-relaxed">
-            Fitur pengaturan sistem sedang dalam tahap pengembangan dan akan tersedia pada pembaruan mendatang.
-          </p>
-        </div>
-
-        <div className="pt-4 flex items-center justify-center gap-3">
-          <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>
-            <ArrowLeft className="h-4 w-4" /> Kembali
-          </Button>
-          <Button size="sm" onClick={() => navigate('/dashboard')}>
-            Ke Dashboard
-          </Button>
+        {/* Placeholder untuk settings lain (future) */}
+        <div className="card border-dashed border-2 border-gray-200 flex items-center justify-center py-8 opacity-50">
+          <div className="text-center">
+            <Settings className="h-8 w-8 text-gray-300 mx-auto mb-2" />
+            <p className="text-xs text-gray-400 font-medium">Pengaturan lain</p>
+            <p className="text-xs text-gray-300">Segera hadir</p>
+          </div>
         </div>
       </div>
     </div>

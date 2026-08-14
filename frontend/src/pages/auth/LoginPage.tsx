@@ -7,7 +7,6 @@ import { Video, Eye, EyeOff, ArrowRight, Lock, Mail } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import toast from 'react-hot-toast'
 
 const schema = z.object({

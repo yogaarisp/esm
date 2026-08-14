@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   Activity,
   X,
+  Layers,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -45,9 +46,10 @@ const navGroups = [
   {
     label: 'Master Data',
     items: [
-      { icon: Users,   label: 'Customer', to: '/customers' },
-      { icon: Package, label: 'Paket',    to: '/packages' },
-      { icon: MapPin,  label: 'Lokasi',   to: '/locations' },
+      { icon: Users,   label: 'Customer',       to: '/customers' },
+      { icon: Package, label: 'Paket Layanan',   to: '/packages' },
+      { icon: Layers,  label: 'Jenis Layanan',   to: '/settings/service-types' },
+      { icon: MapPin,  label: 'Lokasi',          to: '/locations' },
     ],
   },
   {

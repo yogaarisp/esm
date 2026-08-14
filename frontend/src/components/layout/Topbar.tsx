@@ -1,4 +1,4 @@
-import { Menu, Bell, LogOut, User, ChevronDown, Search } from 'lucide-react'
+import { Menu, Bell, LogOut, User, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
 import { api } from '@/lib/api'

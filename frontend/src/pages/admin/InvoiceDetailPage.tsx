@@ -218,9 +218,6 @@ export function InvoiceDetailPage() {
   const totalPaid    = payments.reduce((s, p) => s + Number(p.amount), 0)
   const remaining    = Number(invoice.total) - totalPaid
   const isLunas      = invoice.status === 'lunas'
-  const progressPct  = Number(invoice.total) > 0
-    ? Math.min(100, (totalPaid / Number(invoice.total)) * 100)
-    : 0
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">

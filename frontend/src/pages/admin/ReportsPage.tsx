@@ -5,19 +5,14 @@ import {
   Activity,
   Calendar,
   CreditCard,
-  FileText,
   Filter,
-  RefreshCw,
-  Search,
   CheckCircle2,
-  XCircle,
-  Clock,
   DollarSign,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { formatCurrency, formatDate, formatTime } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
-import { BookingStatusBadge, PaymentStatusBadge, Badge } from '@/components/ui/Badge'
+import { BookingStatusBadge, Badge } from '@/components/ui/Badge'
 import { TableSkeleton, CardSkeleton } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'

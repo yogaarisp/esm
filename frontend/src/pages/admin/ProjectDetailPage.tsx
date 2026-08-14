@@ -29,7 +29,7 @@ import { BookingStatusBadge, PaymentStatusBadge, Badge } from '@/components/ui/B
 import { LoadingSpinner } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { VerticalTimeline } from '@/components/tracking/VerticalTimeline'
-import { formatDate, formatTime, formatDateTime } from '@/lib/utils'
+import { formatDate, formatTime } from '@/lib/utils'
 import type { Booking, TimelineItem, TrackingStatus, VideoResult } from '@/types'
 import { VIDEO_PLATFORM_LABELS } from '@/types'
 import toast from 'react-hot-toast'
@@ -405,13 +405,12 @@ function VideoForm({
   initialData: VideoResult | null
   onSuccess: () => void
 }) {
-  const [platform, setPlatform]         = useState<string>(initialData?.platform ?? 'google_drive')
-  const [title, setTitle]                           = useState<string>(initialData?.title ?? '')
+  const [platform, setPlatform]     = useState<string>(initialData?.platform ?? 'google_drive')
+  const [title, setTitle]           = useState<string>(initialData?.title ?? '')
   const [description, setDescription] = useState<string>(initialData?.description ?? '')
-  const [url, setUrl]                 = useState<string>(initialData?.url ?? '')
+  const [url, setUrl]               = useState<string>(initialData?.url ?? '')
   const [thumbnailUrl, setThumbnailUrl] = useState<string>(initialData?.thumbnail_url ?? '')
-  const [status, setStatus]             = useState<string>(initialData?.status ?? 'ready')
-  const [notes, setNotes]               = useState<string>(initialData?.notes ?? '')
+  const [status, setStatus]         = useState<string>(initialData?.status ?? 'ready')
 
   const mutation = useMutation({
     mutationFn: (payload: any) =>
@@ -434,7 +433,6 @@ function VideoForm({
       url,
       thumbnail_url: thumbnailUrl || undefined,
       status,
-      notes: notes || undefined,
     })
   }
 

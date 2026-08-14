@@ -12,6 +12,7 @@ use App\Http\Controllers\API\PaymentController;
 use App\Http\Controllers\API\ProjectTrackingController;
 use App\Http\Controllers\API\ReportController;
 use App\Http\Controllers\API\ServicePackageController;
+use App\Http\Controllers\API\ServiceTypeController;
 use App\Http\Controllers\API\VideoResultController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,10 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     // Service Packages
     Route::apiResource('packages', ServicePackageController::class);
+
+    // Service Types
+    Route::get('service-types/active', [ServiceTypeController::class, 'active']);
+    Route::apiResource('service-types', ServiceTypeController::class);
 
     // Bookings
     Route::get('/bookings/check-conflict', [BookingController::class, 'checkConflict']);

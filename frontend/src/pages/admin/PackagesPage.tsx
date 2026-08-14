@@ -16,15 +16,10 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { TableSkeleton } from '@/components/ui/LoadingState'
 import { Pagination } from '@/components/ui/Pagination'
 import { formatCurrency } from '@/lib/utils'
-import type { ServicePackage } from '@/types'
+import type { ServicePackage, ServiceType } from '@/types'
 import toast from 'react-hot-toast'
 
-const SERVICE_TYPES = [
-  { value: 'Video Documentation',    label: 'Video Documentation' },
-  { value: 'Live Streaming',         label: 'Live Streaming' },
-  { value: 'Video + Live Streaming', label: 'Video + Live Streaming' },
-]
-
+// ─── Form Schema ──────────────────────────────────────────────────────────────
 const schema = z.object({
   name:         z.string().min(1, 'Nama wajib diisi'),
   service_type: z.string().min(1, 'Jenis layanan wajib dipilih'),
@@ -35,12 +30,33 @@ const schema = z.object({
 })
 type FormData = z.infer<typeof schema>
 
+// ─── PackageForm ──────────────────────────────────────────────────────────────
 function PackageForm({ pkg, onSuccess }: { pkg?: ServicePackage | null; onSuccess: () => void }) {
   const isEdit = !!pkg
+
+  // Load jenis layanan dari API (bukan hardcoded)
+  const { data: serviceTypesData } = useQuery({
+    queryKey: ['service-types-active'],
+    queryFn: () => api.get('/service-types/active').then(r => r.data.data as ServiceType[]),
+    staleTime: 60_000,
+  })
+
+  const serviceTypeOptions = (serviceTypesData ?? []).map(st => ({
+    value: st.name,
+    label: st.name,
+  }))
+
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: pkg
-      ? { name: pkg.name, service_type: pkg.service_type, description: pkg.description ?? '', duration: pkg.duration ?? '', price: Number(pkg.price), status: pkg.status }
+      ? {
+          name:         pkg.name,
+          service_type: pkg.service_type,
+          description:  pkg.description ?? '',
+          duration:     pkg.duration ?? '',
+          price:        Number(pkg.price),
+          status:       pkg.status,
+        }
       : { status: 'active' as const, price: 0 },
   })
 
@@ -62,22 +78,60 @@ function PackageForm({ pkg, onSuccess }: { pkg?: ServicePackage | null; onSucces
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      <Input label="Nama Paket" required error={errors.name?.message} {...register('name')} />
-      <Select label="Jenis Layanan" required options={SERVICE_TYPES} placeholder="Pilih jenis layanan..."
-        error={errors.service_type?.message} {...register('service_type')} />
-      <Textarea label="Deskripsi" rows={2} error={errors.description?.message} {...register('description')} />
+      <Input
+        label="Nama Paket"
+        required
+        error={errors.name?.message}
+        {...register('name')}
+      />
+      <Select
+        label="Jenis Layanan"
+        required
+        options={serviceTypeOptions}
+        placeholder={serviceTypeOptions.length === 0 ? 'Memuat jenis layanan...' : 'Pilih jenis layanan...'}
+        error={errors.service_type?.message}
+        {...register('service_type')}
+      />
+      <Textarea
+        label="Deskripsi"
+        rows={2}
+        error={errors.description?.message}
+        {...register('description')}
+      />
       <div className="grid grid-cols-2 gap-4">
-        <Input label="Durasi (menit)" type="number" placeholder="120" error={errors.duration?.message} {...register('duration')} />
-        <Input label="Harga (Rp)" type="number" required error={errors.price?.message} {...register('price')} />
+        <Input
+          label="Durasi (menit)"
+          type="number"
+          placeholder="120"
+          error={errors.duration?.message}
+          {...register('duration')}
+        />
+        <Input
+          label="Harga (Rp)"
+          type="number"
+          required
+          error={errors.price?.message}
+          {...register('price')}
+        />
       </div>
-      <Select label="Status" options={[{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Nonaktif' }]} {...register('status')} />
+      <Select
+        label="Status"
+        options={[
+          { value: 'active',   label: 'Aktif' },
+          { value: 'inactive', label: 'Nonaktif' },
+        ]}
+        {...register('status')}
+      />
       <div className="flex justify-end pt-2">
-        <Button type="submit" loading={isSubmitting}>{isEdit ? 'Simpan' : 'Tambah Paket'}</Button>
+        <Button type="submit" loading={isSubmitting}>
+          {isEdit ? 'Simpan Perubahan' : 'Tambah Paket'}
+        </Button>
       </div>
     </form>
   )
 }
 
+// ─── PackagesPage ─────────────────────────────────────────────────────────────
 export function PackagesPage() {
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
@@ -92,7 +146,10 @@ export function PackagesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.delete(`/packages/${id}`),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['packages'] }); toast.success('Paket dihapus.') },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['packages'] })
+      toast.success('Paket berhasil dihapus.')
+    },
     onError: () => toast.error('Gagal menghapus paket.'),
   })
 
@@ -110,21 +167,36 @@ export function PackagesPage() {
         </Button>
       </div>
 
+      {/* Search */}
       <div className="card mb-4">
-        <form onSubmit={e => { e.preventDefault(); setSearch(searchInput); setPage(1) }} className="flex gap-3">
-          <input className="input flex-1" placeholder="Cari nama paket..." value={searchInput} onChange={e => setSearchInput(e.target.value)} />
-          <Button type="submit" variant="secondary"><Search className="h-4 w-4" /> Cari</Button>
+        <form
+          onSubmit={e => { e.preventDefault(); setSearch(searchInput); setPage(1) }}
+          className="flex gap-3"
+        >
+          <input
+            className="input flex-1"
+            placeholder="Cari nama paket..."
+            value={searchInput}
+            onChange={e => setSearchInput(e.target.value)}
+          />
+          <Button type="submit" variant="secondary">
+            <Search className="h-4 w-4" /> Cari
+          </Button>
         </form>
       </div>
 
+      {/* Table */}
       <div className="table-container">
         {isLoading ? (
           <TableSkeleton rows={8} cols={5} />
         ) : error ? (
           <ErrorState onRetry={refetch} />
         ) : packages.length === 0 ? (
-          <EmptyState icon={Package} title="Belum ada paket"
-            action={{ label: '+ Tambah Paket', onClick: () => setModal({ open: true }) }} />
+          <EmptyState
+            icon={Package}
+            title="Belum ada paket"
+            action={{ label: '+ Tambah Paket', onClick: () => setModal({ open: true }) }}
+          />
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -141,16 +213,22 @@ export function PackagesPage() {
                 </thead>
                 <tbody>
                   {packages.map(pkg => (
-                    <tr key={pkg.id} className="hover:bg-gray-50">
+                    <tr key={pkg.id} className="hover:bg-gray-50 transition-colors">
                       <td className="td">
                         <p className="font-medium text-gray-900">{pkg.name}</p>
-                        {pkg.description && <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{pkg.description}</p>}
+                        {pkg.description && (
+                          <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{pkg.description}</p>
+                        )}
                       </td>
                       <td className="td">
                         <Badge variant="blue">{pkg.service_type}</Badge>
                       </td>
-                      <td className="td text-gray-500">{pkg.duration ? `${pkg.duration} menit` : '—'}</td>
-                      <td className="td font-medium text-gray-900">{formatCurrency(pkg.price)}</td>
+                      <td className="td text-gray-500">
+                        {pkg.duration ? `${pkg.duration} menit` : '—'}
+                      </td>
+                      <td className="td font-medium text-gray-900">
+                        {formatCurrency(pkg.price)}
+                      </td>
                       <td className="td">
                         <Badge variant={pkg.status === 'active' ? 'green' : 'gray'}>
                           {pkg.status === 'active' ? 'Aktif' : 'Nonaktif'}
@@ -158,12 +236,22 @@ export function PackagesPage() {
                       </td>
                       <td className="td">
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => setModal({ open: true, pkg })}
-                            className="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-600">
+                          <button
+                            onClick={() => setModal({ open: true, pkg })}
+                            className="p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-600 transition-colors"
+                            title="Edit"
+                          >
                             <Pencil className="h-4 w-4" />
                           </button>
-                          <button onClick={() => { if (confirm(`Hapus paket ${pkg.name}?`)) deleteMutation.mutate(pkg.id) }}
-                            className="p-1.5 rounded hover:bg-red-50 text-gray-400 hover:text-red-600">
+                          <button
+                            onClick={() => {
+                              if (confirm(`Hapus paket "${pkg.name}"?`)) {
+                                deleteMutation.mutate(pkg.id)
+                              }
+                            }}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors"
+                            title="Hapus"
+                          >
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -174,19 +262,33 @@ export function PackagesPage() {
               </table>
             </div>
             {data && (
-              <Pagination currentPage={data.current_page} lastPage={data.last_page}
-                total={data.total} from={data.from} to={data.to} onPageChange={setPage} />
+              <Pagination
+                currentPage={data.current_page}
+                lastPage={data.last_page}
+                total={data.total}
+                from={data.from}
+                to={data.to}
+                onPageChange={setPage}
+              />
             )}
           </>
         )}
       </div>
 
-      <Modal open={modal.open} onClose={() => setModal({ open: false })}
-        title={modal.pkg ? 'Edit Paket' : 'Tambah Paket'} size="md">
-        <PackageForm pkg={modal.pkg} onSuccess={() => {
-          setModal({ open: false })
-          queryClient.invalidateQueries({ queryKey: ['packages'] })
-        }} />
+      {/* Modal */}
+      <Modal
+        open={modal.open}
+        onClose={() => setModal({ open: false })}
+        title={modal.pkg ? 'Edit Paket' : 'Tambah Paket'}
+        size="md"
+      >
+        <PackageForm
+          pkg={modal.pkg}
+          onSuccess={() => {
+            setModal({ open: false })
+            queryClient.invalidateQueries({ queryKey: ['packages'] })
+          }}
+        />
       </Modal>
     </div>
   )

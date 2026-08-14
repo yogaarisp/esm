@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   ChevronLeft,
   ChevronRight,
-  Calendar as CalendarIcon,
   Clock,
   MapPin,
   User,
@@ -34,17 +33,16 @@ import {
 import { id as localeID } from 'date-fns/locale'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
-import { BookingStatusBadge, PaymentStatusBadge, Badge } from '@/components/ui/Badge'
+import { BookingStatusBadge, PaymentStatusBadge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { PageLoader } from '@/components/ui/LoadingState'
 import { formatTime, formatDate } from '@/lib/utils'
 import { cn } from '@/lib/utils'
-import type { Booking, Location, Field } from '@/types'
+import type { Booking, Location } from '@/types'
 
 type ViewMode = 'daily' | 'weekly' | 'monthly'
 
 const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
-const TIME_SLOTS = Array.from({ length: 17 }, (_, i) => i + 6) // 06:00 to 22:00
 
 export function CalendarPage() {
   const navigate = useNavigate()

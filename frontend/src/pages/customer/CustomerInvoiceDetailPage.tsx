@@ -1,10 +1,9 @@
-import { useParams, useNavigate } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   FileText,
   CreditCard,
-  CheckCircle2,
   Clock,
   Calendar,
   BookOpen,
@@ -12,23 +11,14 @@ import {
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { LoadingSpinner } from '@/components/ui/LoadingState'
+import { PageLoader } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { formatDate, formatCurrency } from '@/lib/utils'
 import type { Invoice, Payment } from '@/types'
 import { PAYMENT_METHOD_LABELS } from '@/types'
 
-const STATUS_VARIANT = {
-  belum_bayar: 'red',
-  dp: 'yellow',
-  lunas: 'green',
-} as const
-
-const STATUS_LABEL = {
-  belum_bayar: 'Belum Bayar',
-  dp: 'DP / Cicilan',
-  lunas: 'Lunas',
-}
+const STATUS_VARIANT = { belum_bayar: 'red', dp: 'yellow', lunas: 'green' } as const
+const STATUS_LABEL   = { belum_bayar: 'Belum Bayar', dp: 'DP / Cicilan', lunas: 'Lunas' }
 
 export function CustomerInvoiceDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -41,25 +31,15 @@ export function CustomerInvoiceDetailPage() {
     enabled: !!id,
   })
 
-  if (isLoading) {
-    return (
-      <div className="py-20 flex justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    )
-  }
-
-  if (error || !invoice) {
-    return <ErrorState message="Invoice tidak ditemukan." onRetry={refetch} />
-  }
+  if (isLoading) return <PageLoader />
+  if (error || !invoice) return <ErrorState message="Invoice tidak ditemukan." onRetry={refetch} />
 
   const payments: Payment[] = invoice.payments ?? []
-  const totalPaid = payments.reduce((s, p) => s + Number(p.amount), 0)
-  const remaining = Number(invoice.total) - totalPaid
-  const isLunas   = invoice.status === 'lunas'
+  const totalPaid  = payments.reduce((s, p) => s + Number(p.amount), 0)
+  const remaining  = Number(invoice.total) - totalPaid
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+    <div className="space-y-6 pb-12">
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -67,8 +47,8 @@ export function CustomerInvoiceDetailPage() {
             <ArrowLeft className="h-4 w-4" /> Kembali
           </Button>
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold font-mono text-gray-900">{invoice.invoice_number}</h1>
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-lg font-bold font-mono text-gray-900">{invoice.invoice_number}</h1>
               <Badge variant={STATUS_VARIANT[invoice.status]}>
                 {STATUS_LABEL[invoice.status]}
               </Badge>
@@ -82,12 +62,12 @@ export function CustomerInvoiceDetailPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Info Card */}
         <div className="card space-y-3">
-          <div className="flex items-center gap-2 text-brand-600 font-semibold text-sm border-b pb-2">
+          <div className="flex items-center gap-2 text-brand-600 font-semibold text-sm border-b border-gray-100 pb-2">
             <FileText className="h-4 w-4" /> Detail Tagihan
           </div>
           <div className="space-y-2 text-sm">
             <div className="flex items-start gap-2">
-              <Calendar className="h-4 w-4 text-gray-400 mt-0.5" />
+              <Calendar className="h-4 w-4 text-gray-400 mt-0.5 flex-shrink-0" />
               <div>
                 <p className="text-xs text-gray-400">Tanggal Tagihan</p>
                 <p className="font-medium">{formatDate(invoice.invoice_date)}</p>
@@ -96,18 +76,18 @@ export function CustomerInvoiceDetailPage() {
                 )}
               </div>
             </div>
-            {invoice.booking && (
+            {(invoice as any).booking && (
               <div className="flex items-start gap-2">
-                <BookOpen className="h-4 w-4 text-gray-400 mt-0.5" />
+                <BookOpen className="h-4 w-4 text-gray-400 mt-0.5 flex-shrink-0" />
                 <div>
-                  <p className="text-xs text-gray-400">Pemesanan Event</p>
+                  <p className="text-xs text-gray-400">Event</p>
                   <button
                     onClick={() => navigate(`/customer/bookings/${invoice.booking_id}`)}
                     className="text-brand-600 font-mono text-sm hover:underline font-semibold"
                   >
-                    {invoice.booking?.booking_number}
+                    {(invoice as any).booking?.booking_number}
                   </button>
-                  <p className="text-xs text-gray-500">{invoice.booking?.event_name}</p>
+                  <p className="text-xs text-gray-500">{(invoice as any).booking?.event_name}</p>
                 </div>
               </div>
             )}
@@ -116,7 +96,7 @@ export function CustomerInvoiceDetailPage() {
 
         {/* Pricing Card */}
         <div className="card space-y-3">
-          <div className="flex items-center gap-2 text-brand-600 font-semibold text-sm border-b pb-2">
+          <div className="flex items-center gap-2 text-brand-600 font-semibold text-sm border-b border-gray-100 pb-2">
             <CreditCard className="h-4 w-4" /> Rincian Biaya
           </div>
           <div className="space-y-2 text-sm">
@@ -128,7 +108,7 @@ export function CustomerInvoiceDetailPage() {
               <span>Diskon</span>
               <span className="text-red-500">- {formatCurrency(Number(invoice.discount))}</span>
             </div>
-            <div className="flex justify-between font-bold text-base text-gray-900 border-t pt-2">
+            <div className="flex justify-between font-bold text-base text-gray-900 border-t border-gray-100 pt-2">
               <span>Total Tagihan</span>
               <span>{formatCurrency(Number(invoice.total))}</span>
             </div>
@@ -136,7 +116,8 @@ export function CustomerInvoiceDetailPage() {
               <span>Total Terbayar</span>
               <span>{formatCurrency(totalPaid)}</span>
             </div>
-            <div className={`flex justify-between font-bold text-base border-t pt-2 ${remaining > 0 ? 'text-red-600' : 'text-green-600'}`}>
+            <div className={`flex justify-between font-bold text-base border-t border-gray-100 pt-2
+              ${remaining > 0 ? 'text-red-600' : 'text-green-600'}`}>
               <span>Sisa Tagihan</span>
               <span>{formatCurrency(Math.max(0, remaining))}</span>
             </div>
@@ -144,15 +125,16 @@ export function CustomerInvoiceDetailPage() {
         </div>
       </div>
 
-      {/* Payment History Table (Read-Only) */}
+      {/* Payment History */}
       <div className="card">
-        <div className="flex items-center gap-2 border-b pb-3 mb-4 text-brand-600 font-semibold">
+        <div className="flex items-center gap-2 border-b border-gray-100 pb-3 mb-4 text-brand-600 font-semibold">
           <Clock className="h-5 w-5" />
           <span>Riwayat Pembayaran</span>
         </div>
-
         {payments.length === 0 ? (
-          <p className="text-sm text-gray-500 py-6 text-center">Belum ada catatan pembayaran untuk invoice ini.</p>
+          <p className="text-sm text-gray-500 py-6 text-center">
+            Belum ada catatan pembayaran.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -171,11 +153,13 @@ export function CustomerInvoiceDetailPage() {
                     <td className="td text-gray-400 text-xs">{idx + 1}</td>
                     <td className="td">{formatDate(p.payment_date)}</td>
                     <td className="td">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                      <Badge variant="blue">
                         {PAYMENT_METHOD_LABELS[p.payment_method]}
-                      </span>
+                      </Badge>
                     </td>
-                    <td className="td font-mono text-xs text-gray-500">{p.reference_number || '—'}</td>
+                    <td className="td font-mono text-xs text-gray-500">
+                      {p.reference_number || '—'}
+                    </td>
                     <td className="td text-right font-bold text-green-700">
                       + {formatCurrency(Number(p.amount))}
                     </td>

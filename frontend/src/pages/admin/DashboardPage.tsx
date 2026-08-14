@@ -6,11 +6,8 @@ import {
   PlayCircle,
   CheckCircle2,
   Clock,
-  MapPin,
-  Package as PackageIcon,
   Activity,
   ChevronRight,
-  User,
 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { formatCurrency, formatDate, formatTime } from '@/lib/utils'

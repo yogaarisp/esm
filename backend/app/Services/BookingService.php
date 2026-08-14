@@ -28,11 +28,15 @@ class BookingService
         string $endTime,
         ?int $excludeBookingId = null
     ): array {
+        // Normalise to HH:MM:SS for consistent MySQL TIME comparison
+        $startTime = strlen($startTime) === 5 ? $startTime . ':00' : $startTime;
+        $endTime   = strlen($endTime)   === 5 ? $endTime   . ':00' : $endTime;
+
         $query = Booking::where('field_id', $fieldId)
             ->where('booking_date', $bookingDate)
             ->where('booking_status', '!=', Booking::STATUS_DIBATALKAN)
             ->where(function ($q) use ($startTime, $endTime) {
-                // Overlap condition: A starts before B ends AND A ends after B starts
+                // Overlap: existing.start < new.end AND existing.end > new.start
                 $q->where('start_time', '<', $endTime)
                   ->where('end_time', '>', $startTime);
             });

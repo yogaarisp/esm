@@ -33,6 +33,15 @@ export interface Field {
   location?: Location
 }
 
+export interface ServiceType {
+  id: number
+  name: string
+  description: string | null
+  status: 'active' | 'inactive'
+  sort_order: number
+  created_at: string
+}
+
 export interface ServicePackage {
   id: number
   name: string
