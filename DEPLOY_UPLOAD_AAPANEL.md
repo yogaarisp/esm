@@ -1,22 +1,33 @@
 # Tutorial Upload Enway Sport ke aaPanel
 
-> **Domain:** `enway.keetech.my.id` (frontend) dan `api-enway.keetech.my.id` (backend API)  
+> **Domain:** `enway.keetech.my.id` (satu domain untuk frontend + backend API)  
 > **Stack:** Laravel 12 (PHP 8.2) + React 18 (Vite) + MySQL 8.0  
 > **Struktur Repo:** `backend/` dan `frontend/` dalam satu repo  
-> **Asumsi:** aaPanel sudah terinstall, domain/subdomain sudah diarahkan ke VPS
+> **Asumsi:** aaPanel sudah terinstall, domain sudah diarahkan ke IP VPS
 
 ---
 
 ## Gambaran Arsitektur
 
 ```
-Repo Lokal
-├── backend/    → upload ke /www/wwwroot/api-enway.keetech.my.id/
-└── frontend/   → build dulu, lalu upload dist/ ke /www/wwwroot/enway.keetech.my.id/
+enway.keetech.my.id/          → React SPA (static files)
+enway.keetech.my.id/api/*     → Laravel API (PHP-FPM)
 
-Akses publik:
-  https://enway.keetech.my.id         ← React SPA
-  https://api-enway.keetech.my.id     ← Laravel API
+Struktur di VPS:
+/www/wwwroot/enway.keetech.my.id/
+├── public/                   ← Laravel public/ (PHP entry point)
+│   └── index.php
+├── app/                      ← Laravel app code
+├── routes/
+├── storage/
+├── ...                       ← sisa file Laravel
+└── spa/                      ← hasil build React (frontend/dist/)
+    ├── index.html
+    └── assets/
+
+Nginx routing:
+  /api/*   → Laravel (index.php di public/)
+  /*       → React SPA (spa/index.html)
 ```
 
 ---
@@ -25,11 +36,11 @@ Akses publik:
 
 ### 1.1 Install Software yang Diperlukan
 
-Masuk ke **aaPanel → App Store**, pastikan sudah terinstall:
+**aaPanel → App Store**, pastikan sudah terinstall:
 
 - ✅ **Nginx** (versi terbaru)
 - ✅ **MySQL 8.0**
-- ✅ **PHP 8.2** dengan extensions berikut aktif:
+- ✅ **PHP 8.2** dengan extensions aktif:
   - `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`
   - `ctype`, `fileinfo`, `bcmath`, `zip`, `curl`
 - ✅ **Composer** (aaPanel → App Store → Tools → Composer)
@@ -40,65 +51,49 @@ Masuk ke **aaPanel → App Store**, pastikan sudah terinstall:
 2. Isi:
    - **Database Name:** `enway_sport`
    - **Username:** `enway_user`
-   - **Password:** *(buat password kuat, simpan baik-baik)*
+   - **Password:** *(buat password kuat, simpan)*
 3. Klik **Submit**
 
-### 1.3 Buat Dua Website di aaPanel
-
-#### Website 1 — Backend API
-
-1. **aaPanel → Website → Add Site**
-2. Isi:
-   - **Domain:** `api-enway.keetech.my.id`
-   - **Root Directory:** `/www/wwwroot/api-enway.keetech.my.id`
-   - **PHP Version:** 8.2
-3. Klik **Submit**
-
-#### Website 2 — Frontend
+### 1.3 Buat Website di aaPanel
 
 1. **aaPanel → Website → Add Site**
 2. Isi:
    - **Domain:** `enway.keetech.my.id`
    - **Root Directory:** `/www/wwwroot/enway.keetech.my.id`
-   - **PHP Version:** Tidak perlu (pilih **Pure Static** atau PHP Static)
+   - **PHP Version:** 8.2
 3. Klik **Submit**
 
 ---
 
 ## BAGIAN 2 — Upload & Setup Backend (Laravel)
 
-### 2.1 Persiapkan File di Komputer Lokal
+### 2.1 Persiapkan ZIP Backend
 
-Buat ZIP dari **isi folder `backend/`** (bukan folder `backend/` itu sendiri, tapi isinya):
+Di komputer lokal, ZIP **isi folder `backend/`** (bukan folder `backend/` itu sendiri):
 
 ```powershell
-# Masuk ke folder backend
 cd C:\laragon\www\esm\backend
-
-# Buat ZIP isi backend/ ke root repo
-# Catatan: vendor/ boleh diikutkan, tapi akan lebih kecil jika tidak
 Compress-Archive -Path * -DestinationPath ..\backend_deploy.zip
 ```
 
-> **Tips:** Jika `vendor/` sudah ada dan ingin kamu ikutkan agar tidak perlu install di server, boleh saja. Tapi ukuran ZIP akan besar (~50–100 MB). Lebih direkomendasikan **tidak** ikutkan `vendor/` lalu install di server.
+> Folder `vendor/` boleh tidak diikutkan agar ZIP lebih kecil — akan di-install di server.
 
-### 2.2 Upload ke Server
+### 2.2 Upload dan Extract ke Server
 
-**Via aaPanel File Manager:**
-1. **aaPanel → Files** → navigasi ke `/www/wwwroot/api-enway.keetech.my.id/`
-2. Hapus file default yang ada (`index.html`, dll)
-3. Klik **Upload** → pilih `backend_deploy.zip`
-4. Setelah upload selesai, klik kanan file ZIP → **Extract**
-5. Extract langsung di `/www/wwwroot/api-enway.keetech.my.id/`
+**aaPanel → Files** → navigasi ke `/www/wwwroot/enway.keetech.my.id/`:
 
-**Verifikasi struktur setelah extract:**
+1. Hapus file default yang dibuat aaPanel (`index.html`, dll)
+2. Upload `backend_deploy.zip`
+3. Klik kanan → **Extract** → extract di tempat
+
+Verifikasi hasil struktur:
 ```
-/www/wwwroot/api-enway.keetech.my.id/
+/www/wwwroot/enway.keetech.my.id/
 ├── app/
 ├── bootstrap/
 ├── config/
 ├── database/
-├── public/          ← webroot Nginx diarahkan ke sini
+├── public/        ← entry point Laravel
 ├── resources/
 ├── routes/
 ├── storage/
@@ -107,26 +102,24 @@ Compress-Archive -Path * -DestinationPath ..\backend_deploy.zip
 └── ...
 ```
 
-> ⚠️ **Jika ada nested folder** (misal `api-enway.keetech.my.id/backend/app/`), jalankan di terminal VPS:
+> ⚠️ Jika ada nested folder setelah extract (misal `enway.keetech.my.id/backend/app/`):
 > ```bash
-> mv /www/wwwroot/api-enway.keetech.my.id/backend/* /www/wwwroot/api-enway.keetech.my.id/
-> rmdir /www/wwwroot/api-enway.keetech.my.id/backend
+> mv /www/wwwroot/enway.keetech.my.id/backend/* /www/wwwroot/enway.keetech.my.id/
+> rmdir /www/wwwroot/enway.keetech.my.id/backend
 > ```
 
-### 2.3 Install Dependencies via Terminal
+### 2.3 Install Dependencies
 
-Buka **aaPanel → Terminal** (atau SSH ke VPS):
+**aaPanel → Terminal** (atau SSH):
 
 ```bash
-cd /www/wwwroot/api-enway.keetech.my.id
+cd /www/wwwroot/enway.keetech.my.id
 
-# Install Composer dependencies (tanpa dev packages)
 composer install --optimize-autoloader --no-dev
 
-# Set permission yang benar
 chmod -R 755 storage bootstrap/cache
 chown -R www:www storage bootstrap/cache
-chown -R www:www /www/wwwroot/api-enway.keetech.my.id
+chown -R www:www /www/wwwroot/enway.keetech.my.id
 ```
 
 ### 2.4 Buat File .env
@@ -136,14 +129,14 @@ cp .env.example .env
 nano .env
 ```
 
-Ganti seluruh isinya dengan konfigurasi production berikut:
+Isi dengan konfigurasi production:
 
 ```env
 APP_NAME="Enway Sport"
 APP_ENV=production
 APP_KEY=
 APP_DEBUG=false
-APP_URL=https://api-enway.keetech.my.id
+APP_URL=https://enway.keetech.my.id
 
 APP_LOCALE=id
 APP_FALLBACK_LOCALE=id
@@ -172,51 +165,103 @@ FRONTEND_URL=https://enway.keetech.my.id
 
 Simpan dengan `Ctrl+X` → `Y` → `Enter`.
 
-### 2.5 Generate Key, Migrate, dan Optimize
+### 2.5 Generate Key, Migrate, Optimize
 
 ```bash
-cd /www/wwwroot/api-enway.keetech.my.id
+cd /www/wwwroot/enway.keetech.my.id
 
-# Generate app key (wajib, jika tidak app akan error)
 php artisan key:generate
-
-# Buat tabel database
 php artisan migrate --force
-
-# Isi data awal (admin user, dll)
 php artisan db:seed --force
 
-# Cache config, route, dan view untuk performa production
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
 
-### 2.6 Konfigurasi Nginx untuk Backend
+---
 
-Di **aaPanel → Website → api-enway.keetech.my.id → Config → Nginx Config**, ganti isi dengan:
+## BAGIAN 3 — Build & Upload Frontend (React)
+
+### 3.1 Buat File .env.production
+
+Di komputer lokal, buat file `frontend\.env.production`:
+
+```env
+VITE_API_URL=https://enway.keetech.my.id/api
+```
+
+### 3.2 Build Frontend
+
+```powershell
+cd C:\laragon\www\esm\frontend
+npm install
+npm run build
+```
+
+Hasil build ada di `frontend\dist\`.
+
+### 3.3 ZIP Hasil Build
+
+```powershell
+# ZIP isi dist/ (bukan folder dist/ itu sendiri)
+cd C:\laragon\www\esm\frontend
+Compress-Archive -Path dist\* -DestinationPath ..\frontend_dist.zip
+```
+
+### 3.4 Upload ke Subfolder `spa/`
+
+Di **aaPanel → Files**:
+1. Navigasi ke `/www/wwwroot/enway.keetech.my.id/`
+2. Buat folder baru bernama `spa`
+3. Masuk ke folder `spa/`
+4. Upload `frontend_dist.zip`
+5. Extract di tempat
+
+Struktur akhir:
+```
+/www/wwwroot/enway.keetech.my.id/
+├── app/
+├── public/
+├── ...                ← file-file Laravel
+└── spa/               ← hasil build React
+    ├── index.html
+    └── assets/
+        ├── react-vendor-[hash].js
+        ├── index-[hash].js
+        └── index-[hash].css
+```
+
+---
+
+## BAGIAN 4 — Konfigurasi Nginx
+
+Ini bagian paling penting — satu Nginx site yang routing-nya dibagi dua:  
+`/api/*` ke Laravel, semua selain itu ke React SPA.
+
+**aaPanel → Website → enway.keetech.my.id → Config → Nginx Config**, ganti seluruh isi dengan:
 
 ```nginx
 server {
     listen 80;
-    server_name api-enway.keetech.my.id;
+    server_name enway.keetech.my.id;
 
-    root /www/wwwroot/api-enway.keetech.my.id/public;
-    index index.php;
+    # Root diarahkan ke folder public Laravel
+    root /www/wwwroot/enway.keetech.my.id/public;
+    index index.php index.html;
 
     add_header X-Frame-Options "SAMEORIGIN";
     add_header X-Content-Type-Options "nosniff";
-
     charset utf-8;
 
-    location / {
+    # Gzip
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript;
+
+    # ── Backend: semua request /api/* diteruskan ke Laravel ──────────────
+    location /api {
         try_files $uri $uri/ /index.php?$query_string;
     }
-
-    location = /favicon.ico { access_log off; log_not_found off; }
-    location = /robots.txt  { access_log off; log_not_found off; }
-
-    error_page 404 /index.php;
 
     location ~ \.php$ {
         fastcgi_pass unix:/tmp/php-cgi-82.sock;
@@ -225,17 +270,37 @@ server {
         fastcgi_hide_header X-Powered-By;
     }
 
+    # ── Frontend: semua request selain /api diarahkan ke React SPA ───────
+    location / {
+        root /www/wwwroot/enway.keetech.my.id/spa;
+        index index.html;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Cache agresif untuk static assets React (nama file sudah pakai hash)
+    location ~* ^/assets/.*\.(js|css|woff|woff2|ttf|eot|svg|png|jpg|ico)$ {
+        root /www/wwwroot/enway.keetech.my.id/spa;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+
+    location = /favicon.ico { access_log off; log_not_found off; }
+    location = /robots.txt  { access_log off; log_not_found off; }
+
     location ~ /\.(?!well-known).* {
         deny all;
     }
 }
 ```
 
-Klik **Save**.
+Klik **Save**, lalu **Restart Nginx**.
 
-### 2.7 Setup CORS
+---
 
-Edit file `/www/wwwroot/api-enway.keetech.my.id/config/cors.php`:
+## BAGIAN 5 — Setup CORS di Backend
+
+Edit `/www/wwwroot/enway.keetech.my.id/config/cors.php`:
 
 ```php
 return [
@@ -249,7 +314,7 @@ return [
 ];
 ```
 
-Kemudian reload config:
+Reload config:
 ```bash
 php artisan config:clear
 php artisan config:cache
@@ -257,121 +322,22 @@ php artisan config:cache
 
 ---
 
-## BAGIAN 3 — Build & Upload Frontend (React)
-
-### 3.1 Buat File .env.production
-
-Di komputer lokal, buat file `.env.production` di dalam folder `frontend/`:
-
-```powershell
-# Masuk ke folder frontend
-cd C:\laragon\www\esm\frontend
-```
-
-Buat file `frontend\.env.production` dengan isi:
-
-```env
-VITE_API_URL=https://api-enway.keetech.my.id/api
-```
-
-### 3.2 Build Frontend
-
-```powershell
-# Masih di C:\laragon\www\esm\frontend
-npm install
-npm run build
-```
-
-Setelah selesai, hasil build ada di folder `frontend\dist\`.
-
-### 3.3 ZIP Hasil Build
-
-Yang di-ZIP adalah **isi `frontend\dist\`**, bukan folder `frontend\` keseluruhannya:
-
-```powershell
-# Masih di C:\laragon\www\esm\frontend
-Compress-Archive -Path dist\* -DestinationPath ..\frontend_dist.zip
-```
-
-### 3.4 Upload ke Server
-
-**Via aaPanel File Manager:**
-1. **aaPanel → Files** → navigasi ke `/www/wwwroot/enway.keetech.my.id/`
-2. Hapus file default
-3. Upload `frontend_dist.zip`
-4. Extract di tempat
-
-Struktur akhir yang benar:
-```
-/www/wwwroot/enway.keetech.my.id/
-├── index.html
-├── assets/
-│   ├── react-vendor-[hash].js
-│   ├── query-vendor-[hash].js
-│   ├── index-[hash].js
-│   └── index-[hash].css
-└── vite.svg
-```
-
-### 3.5 Konfigurasi Nginx untuk Frontend SPA
-
-Di **aaPanel → Website → enway.keetech.my.id → Config → Nginx Config**:
-
-```nginx
-server {
-    listen 80;
-    server_name enway.keetech.my.id;
-
-    root /www/wwwroot/enway.keetech.my.id;
-    index index.html;
-
-    # Gzip compression
-    gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript;
-
-    # Cache agresif untuk static assets (file Vite sudah pakai hash di nama)
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
-        expires 1y;
-        add_header Cache-Control "public, immutable";
-    }
-
-    # SPA routing — semua request diarahkan ke index.html
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    add_header X-Frame-Options "SAMEORIGIN";
-    add_header X-Content-Type-Options "nosniff";
-}
-```
-
-Klik **Save**, lalu **Restart Nginx**.
-
----
-
-## BAGIAN 4 — Setup SSL (HTTPS)
-
-### Aktifkan SSL di Kedua Website
+## BAGIAN 6 — Setup SSL (HTTPS)
 
 1. **aaPanel → Website → enway.keetech.my.id → SSL**
 2. Pilih tab **Let's Encrypt**
-3. Centang domain `enway.keetech.my.id`
-4. Klik **Apply** — tunggu proses verifikasi
-
-Ulangi langkah yang sama untuk `api-enway.keetech.my.id`.
-
-> ✅ Aktifkan **Force HTTPS** setelah SSL berhasil.
+3. Centang `enway.keetech.my.id`
+4. Klik **Apply** — tunggu proses selesai
+5. Aktifkan **Force HTTPS**
 
 ---
 
-## BAGIAN 5 — Verifikasi
+## BAGIAN 7 — Verifikasi
 
 ### Test Backend API
 
-Buka browser atau gunakan terminal:
-
 ```bash
-curl https://api-enway.keetech.my.id/api/auth/login \
+curl https://enway.keetech.my.id/api/auth/login \
   -X POST \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@enwaysport.com","password":"password"}'
@@ -390,32 +356,26 @@ Response yang diharapkan:
 
 Buka browser → `https://enway.keetech.my.id`
 
-Harusnya muncul halaman login Enway Sport. Coba login dengan akun admin.
+Harusnya muncul halaman login Enway Sport. Coba akses route lain (misal `/dashboard`) dan refresh — tidak boleh 404.
 
 ---
 
-## BAGIAN 6 — Update Deployment (Selanjutnya)
+## BAGIAN 8 — Update Deployment (Selanjutnya)
 
 ### Update Backend
 
 ```powershell
-# Di komputer lokal, ZIP ulang isi backend/
 cd C:\laragon\www\esm\backend
 Compress-Archive -Path * -DestinationPath ..\backend_deploy.zip
 ```
 
-Upload ZIP ke server, extract, lalu jalankan di terminal VPS:
+Upload ke `/www/wwwroot/enway.keetech.my.id/`, extract (replace file yang ada), lalu:
 
 ```bash
-cd /www/wwwroot/api-enway.keetech.my.id
+cd /www/wwwroot/enway.keetech.my.id
 
-# Jika ada perubahan dependency
 composer install --optimize-autoloader --no-dev
-
-# Jika ada migration baru
 php artisan migrate --force
-
-# Rebuild cache
 php artisan optimize:clear
 php artisan optimize
 ```
@@ -423,15 +383,12 @@ php artisan optimize
 ### Update Frontend
 
 ```powershell
-# Di komputer lokal
 cd C:\laragon\www\esm\frontend
 npm run build
-
-# ZIP dan upload ulang
 Compress-Archive -Path dist\* -DestinationPath ..\frontend_dist.zip
 ```
 
-Upload ke `/www/wwwroot/enway.keetech.my.id/` — hapus file lama dulu, baru extract yang baru.
+Upload ke `/www/wwwroot/enway.keetech.my.id/spa/` — hapus isi folder `spa/` dulu, baru extract yang baru.
 
 ---
 
@@ -439,13 +396,13 @@ Upload ke `/www/wwwroot/enway.keetech.my.id/` — hapus file lama dulu, baru ext
 
 | Item | Nilai |
 |------|-------|
-| Frontend URL | `https://enway.keetech.my.id` |
-| Backend API URL | `https://api-enway.keetech.my.id/api` |
+| URL Aplikasi | `https://enway.keetech.my.id` |
+| URL API | `https://enway.keetech.my.id/api` |
 | Admin Login | `admin@enwaysport.com` / `password` |
 | DB Name | `enway_sport` |
 | DB User | `enway_user` |
-| Backend Dir (VPS) | `/www/wwwroot/api-enway.keetech.my.id/` |
-| Frontend Dir (VPS) | `/www/wwwroot/enway.keetech.my.id/` |
+| Dir Backend (VPS) | `/www/wwwroot/enway.keetech.my.id/` |
+| Dir Frontend (VPS) | `/www/wwwroot/enway.keetech.my.id/spa/` |
 | Source Backend (lokal) | `C:\laragon\www\esm\backend\` |
 | Source Frontend (lokal) | `C:\laragon\www\esm\frontend\` |
 
@@ -455,47 +412,48 @@ Upload ke `/www/wwwroot/enway.keetech.my.id/` — hapus file lama dulu, baru ext
 
 ## Troubleshooting
 
-### Laravel 500 / Halaman Kosong
+### Laravel 500 Error
 
 ```bash
-# Cek log error
-tail -100 /www/wwwroot/api-enway.keetech.my.id/storage/logs/laravel.log
+tail -100 /www/wwwroot/enway.keetech.my.id/storage/logs/laravel.log
 
-# Fix permission
 chmod -R 775 storage bootstrap/cache
-chown -R www:www /www/wwwroot/api-enway.keetech.my.id
+chown -R www:www /www/wwwroot/enway.keetech.my.id
+```
+
+### /api Route Malah Masuk ke React (404)
+
+Pastikan block `location /api` di Nginx ada **di atas** block `location /`. Urutan penting di Nginx — blok yang lebih spesifik harus lebih dulu.
+
+### React SPA — 404 saat Refresh
+
+Pastikan block `location /` di Nginx menggunakan:
+```nginx
+try_files $uri $uri/ /index.html;
 ```
 
 ### CORS Error di Browser
 
-- Pastikan `FRONTEND_URL` di `.env` = `https://enway.keetech.my.id`
-- Pastikan `config/cors.php` → `allowed_origins` = `['https://enway.keetech.my.id']`
-- Jalankan: `php artisan config:clear && php artisan config:cache`
-
-### React SPA — 404 saat Refresh atau Akses Direct URL
-
-Pastikan Nginx config frontend sudah ada baris:
-```nginx
-try_files $uri $uri/ /index.html;
+```bash
+# Pastikan cors.php dan .env sudah benar
+php artisan config:clear
+php artisan config:cache
 ```
-Kemudian: `nginx -t && systemctl reload nginx`
 
 ### Nested Folder setelah Extract ZIP
 
-Jika hasil extract punya folder extra (misal `api-enway.keetech.my.id/backend/`):
 ```bash
-mv /www/wwwroot/api-enway.keetech.my.id/backend/* /www/wwwroot/api-enway.keetech.my.id/
-rmdir /www/wwwroot/api-enway.keetech.my.id/backend
+mv /www/wwwroot/enway.keetech.my.id/backend/* /www/wwwroot/enway.keetech.my.id/
+rmdir /www/wwwroot/enway.keetech.my.id/backend
 ```
 
-### PHP Version Error (Composer)
+### PHP CLI Bukan Versi 8.2
 
-Pastikan PHP CLI yang aktif adalah 8.2:
 ```bash
+# Cek versi
 php -v
-# Jika bukan 8.2, ganti dengan:
-/www/server/php/82/bin/php -v
 
-# Jalankan composer dengan PHP 8.2 secara eksplisit:
+# Jika bukan 8.2, panggil eksplisit
 /www/server/php/82/bin/php /usr/bin/composer install --optimize-autoloader --no-dev
+/www/server/php/82/bin/php artisan migrate --force
 ```
