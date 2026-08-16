@@ -2,6 +2,7 @@
 
 > **Setup:** Backend Laravel + Frontend React (SPA) + MySQL di aaPanel  
 > **Subdomain:** Dikelola via Cloudflare Tunnel  
+> **Struktur Repo:** Satu repo dengan dua subfolder — `backend/` dan `frontend/`  
 > **Asumsi:** aaPanel sudah terinstall di VPS
 
 ---
@@ -9,17 +10,23 @@
 ## Gambaran Arsitektur
 
 ```
+Repo Lokal
+├── backend/    ← Laravel
+└── frontend/   ← React (Vite)
+
+                        ↓ deploy
+
 Internet
   │
   ▼
 Cloudflare Tunnel
   │
-  ├── api.enwaysport.com  →  Nginx (port 8080) → Laravel
-  └── app.enwaysport.com  →  Nginx (port 80)   → React SPA (static files)
+  ├── api.enwaysport.com  →  Nginx → PHP-FPM → Laravel
+  └── app.enwaysport.com  →  Nginx → React SPA (static files)
 
 aaPanel VPS
-  ├── /www/wwwroot/api.enwaysport.com/   ← Laravel backend
-  ├── /www/wwwroot/app.enwaysport.com/   ← React build (dist/)
+  ├── /www/wwwroot/api.enwaysport.com/   ← isi dari folder backend/
+  ├── /www/wwwroot/app.enwaysport.com/   ← isi dari frontend/dist/
   └── MySQL: database enway_sport
 ```
 
@@ -60,41 +67,49 @@ Masuk ke **aaPanel → App Store**, install:
    - **Database:** Pilih `enway_sport`
 3. Klik **Submit**
 
-### 2.2 Upload File Backend
+### 2.2 Persiapkan ZIP Backend di Komputer Lokal
 
-Di komputer lokal, buat ZIP dari folder `backend/` (kecuali `vendor/` dan `.env`):
+Yang di-ZIP adalah **isi dari folder `backend/`**, bukan seluruh root repo.
 
 **Windows PowerShell:**
 ```powershell
-# Masuk ke folder backend
+# Masuk ke folder backend (subfolder repo)
 cd C:\laragon\www\esm\backend
 
-# Buat ZIP (exclude vendor dan .env)
+# Buat ZIP dari semua isi backend/
+# (vendor/ sengaja tidak diikutkan, akan di-install di server)
 Compress-Archive -Path * -DestinationPath ..\backend_deploy.zip
-# Nanti hapus vendor dari ZIP di aaPanel
 ```
 
-> **Cara lebih mudah:** Upload via **aaPanel → Files → Upload**, atau gunakan **FTP (FileZilla)**.
+> **Tips:** Jika `vendor/` sudah ada, hapus dulu dari ZIP setelah dibuat, atau exclude manual. Cara paling mudah: upload via **FileZilla FTP** langsung dari folder `backend/`, skip folder `vendor/`.
+
+### 2.3 Upload & Extract ke Server
 
 **Di aaPanel File Manager:**
 1. Buka **Files** → navigasi ke `/www/wwwroot/api.enwaysport.com/`
-2. Hapus file default yang ada (`index.html`, dll)
-3. **Upload** file `backend_deploy.zip`
-4. **Extract** di tempat
-5. Pastikan struktur folder benar:
+2. Hapus file default yang dibuat aaPanel (`index.html`, dll)
+3. Upload `backend_deploy.zip`
+4. Extract di tempat
+5. Pastikan hasilnya adalah **isi dari `backend/`** langsung, bukan nested folder:
+
    ```
    /www/wwwroot/api.enwaysport.com/
    ├── app/
    ├── bootstrap/
    ├── config/
    ├── database/
-   ├── public/       ← ini yang jadi webroot Nginx
+   ├── public/          ← ini yang jadi webroot Nginx
+   ├── resources/
    ├── routes/
    ├── storage/
+   ├── artisan
+   ├── composer.json
    └── ...
    ```
 
-### 2.3 Install Composer Dependencies
+   > ⚠️ Jika setelah extract ada folder extra (misal `/api.enwaysport.com/backend/app/`), pindahkan isinya satu level ke atas.
+
+### 2.4 Install Composer Dependencies
 
 Buka **aaPanel → Terminal** (atau SSH ke VPS):
 
@@ -109,7 +124,7 @@ chmod -R 755 storage bootstrap/cache
 chown -R www:www storage bootstrap/cache
 ```
 
-### 2.4 Buat File .env
+### 2.5 Buat File .env
 
 ```bash
 cp .env.example .env
@@ -150,7 +165,7 @@ SANCTUM_STATEFUL_DOMAINS=app.enwaysport.com
 FRONTEND_URL=https://app.enwaysport.com
 ```
 
-### 2.5 Generate Key & Migrate
+### 2.6 Generate Key & Migrate
 
 ```bash
 cd /www/wwwroot/api.enwaysport.com
@@ -170,7 +185,7 @@ php artisan route:cache
 php artisan view:cache
 ```
 
-### 2.6 Konfigurasi Nginx untuk Backend
+### 2.7 Konfigurasi Nginx untuk Backend
 
 Di **aaPanel → Website → api.enwaysport.com → Config → Nginx Config**, ganti isi dengan:
 
@@ -218,13 +233,14 @@ Klik **Save**.
 
 ### 3.1 Build di Komputer Lokal
 
-Sebelum build, update file `.env.production` di frontend:
+Masuk ke **subfolder `frontend/`** (bukan root repo):
 
-```bash
-# Buat file frontend/.env.production
+```powershell
+cd C:\laragon\www\esm\frontend
 ```
 
-Isi:
+Buat file `.env.production` di dalam `frontend/`:
+
 ```env
 VITE_API_URL=https://api.enwaysport.com/api
 ```
@@ -232,13 +248,10 @@ VITE_API_URL=https://api.enwaysport.com/api
 Kemudian build:
 
 ```powershell
-cd C:\laragon\www\esm\frontend
-
-# Build production
 npm run build
 ```
 
-Hasil build ada di folder `frontend/dist/`.
+Hasil build ada di **`frontend/dist/`**.
 
 ### 3.2 Buat Website untuk Frontend
 
@@ -249,19 +262,23 @@ Hasil build ada di folder `frontend/dist/`.
    - **PHP Version:** Tidak perlu PHP (pilih **Pure Static**)
 3. Klik **Submit**
 
-### 3.3 Upload Frontend Build
+### 3.3 ZIP dan Upload Hasil Build
 
-1. **Compress** folder `frontend/dist/` menjadi `frontend_dist.zip`
+Yang di-ZIP adalah **isi dari `frontend/dist/`**, bukan seluruh folder `frontend/`.
 
-   ```powershell
-   cd C:\laragon\www\esm\frontend
-   Compress-Archive -Path dist\* -DestinationPath ..\frontend_dist.zip
-   ```
+```powershell
+# Masih di dalam folder frontend/
+cd C:\laragon\www\esm\frontend
 
-2. Di **aaPanel → Files** → navigasi ke `/www/wwwroot/app.enwaysport.com/`
-3. Hapus file default
-4. Upload `frontend_dist.zip`
-5. Extract di tempat
+# ZIP isi dist/
+Compress-Archive -Path dist\* -DestinationPath ..\frontend_dist.zip
+```
+
+Di **aaPanel File Manager:**
+1. Navigasi ke `/www/wwwroot/app.enwaysport.com/`
+2. Hapus file default
+3. Upload `frontend_dist.zip`
+4. Extract di tempat
 
 Struktur akhirnya:
 ```
@@ -316,17 +333,17 @@ Edit file `/www/wwwroot/api.enwaysport.com/config/cors.php`:
 
 ```php
 return [
-    'paths'              => ['api/*'],
-    'allowed_methods'    => ['*'],
-    'allowed_origins'    => ['https://app.enwaysport.com'],
-    'allowed_headers'    => ['*'],
-    'exposed_headers'    => [],
-    'max_age'            => 0,
+    'paths'                => ['api/*'],
+    'allowed_methods'      => ['*'],
+    'allowed_origins'      => ['https://app.enwaysport.com'],
+    'allowed_headers'      => ['*'],
+    'exposed_headers'      => [],
+    'max_age'              => 0,
     'supports_credentials' => false,
 ];
 ```
 
-Juga update `.env`:
+Juga pastikan `.env` sudah ada:
 ```env
 SANCTUM_STATEFUL_DOMAINS=app.enwaysport.com
 FRONTEND_URL=https://app.enwaysport.com
@@ -345,11 +362,9 @@ php artisan config:cache
 ### 5.1 Install cloudflared di VPS
 
 ```bash
-# Download cloudflared
 wget https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
 dpkg -i cloudflared-linux-amd64.deb
 
-# Verifikasi
 cloudflared --version
 ```
 
@@ -363,11 +378,9 @@ Ikuti link yang muncul → login di browser → pilih domain kamu.
 ### 5.3 Buat Tunnel
 
 ```bash
-# Buat tunnel baru
 cloudflared tunnel create enway-sport
 
 # Catat Tunnel ID yang muncul, contoh:
-# Tunnel credentials written to /root/.cloudflared/abc123-xxxx.json
 # Created tunnel enway-sport with id abc123-xxxx
 ```
 
@@ -395,7 +408,7 @@ ingress:
   - service: http_status:404
 ```
 
-> **Catatan:** Kedua subdomain mengarah ke port 80 karena Nginx yang membedakan berdasarkan `server_name`.
+> Kedua subdomain mengarah ke port 80 karena Nginx yang membedakan berdasarkan `server_name`.
 
 ### 5.5 Buat DNS Record di Cloudflare
 
@@ -405,20 +418,17 @@ cloudflared tunnel route dns enway-sport api.enwaysport.com
 ```
 
 Atau manual di **Cloudflare Dashboard → DNS**:
-- Tambah record **CNAME**: `app` → `abc123-xxxx.cfargotunnel.com`
-- Tambah record **CNAME**: `api` → `abc123-xxxx.cfargotunnel.com`
+- **CNAME:** `app` → `abc123-xxxx.cfargotunnel.com`
+- **CNAME:** `api` → `abc123-xxxx.cfargotunnel.com`
 
 ### 5.6 Jalankan Tunnel sebagai Service
 
 ```bash
-# Install sebagai systemd service
 cloudflared service install
 
-# Start service
 systemctl start cloudflared
 systemctl enable cloudflared
 
-# Cek status
 systemctl status cloudflared
 ```
 
@@ -455,13 +465,16 @@ Harusnya muncul halaman login Enway Sport.
 Setiap kali ada update kode:
 
 ### Update Backend
+
+Di komputer lokal, ZIP ulang **isi `backend/`** (tanpa `vendor/`), lalu upload ke server dan replace file yang berubah. Atau jika menggunakan Git:
+
 ```bash
+# Di VPS
 cd /www/wwwroot/api.enwaysport.com
 
-# Pull / upload file baru
-git pull  # jika pakai git
+git pull origin main
 
-# Update dependencies jika ada perubahan composer.json
+# Update dependencies jika composer.json berubah
 composer install --optimize-autoloader --no-dev
 
 # Jalankan migration baru jika ada
@@ -472,14 +485,19 @@ php artisan optimize:clear
 php artisan optimize
 ```
 
+> ⚠️ Jika pakai `git pull` langsung di VPS, pastikan repo di-clone dari subfolder `backend/`, bukan root repo.
+
 ### Update Frontend
+
 ```powershell
-# Di komputer lokal
+# Di komputer lokal, masuk ke subfolder frontend/
 cd C:\laragon\www\esm\frontend
+
 npm run build
 
-# Upload dist/ ke /www/wwwroot/app.enwaysport.com/
-# Hapus file lama dulu, upload yang baru
+# ZIP isi dist/ dan upload ke /www/wwwroot/app.enwaysport.com/
+# Hapus file lama dulu, extract yang baru
+Compress-Archive -Path dist\* -DestinationPath ..\frontend_dist.zip
 ```
 
 ---
@@ -493,11 +511,12 @@ npm run build
 | Admin Login | `admin@enwaysport.com` / `password` |
 | DB Name | `enway_sport` |
 | DB User | `enway_user` |
-| Backend Dir | `/www/wwwroot/api.enwaysport.com` |
-| Frontend Dir | `/www/wwwroot/app.enwaysport.com` |
+| Backend Dir (VPS) | `/www/wwwroot/api.enwaysport.com` |
+| Frontend Dir (VPS) | `/www/wwwroot/app.enwaysport.com` |
+| Source Backend (lokal) | `C:\laragon\www\esm\backend\` |
+| Source Frontend (lokal) | `C:\laragon\www\esm\frontend\` |
 
-> ⚠️ **Ganti password admin default setelah deploy!**  
-> Masuk ke `/admin` → Settings → ubah password.
+> ⚠️ **Ganti password admin default setelah deploy!**
 
 ---
 
@@ -513,6 +532,14 @@ chmod -R 775 storage bootstrap/cache
 chown -R www:www /www/wwwroot/api.enwaysport.com
 ```
 
+### File Terdeploy dengan Nested Folder
+Jika setelah extract ZIP hasilnya seperti `/api.enwaysport.com/backend/app/`, artinya saat buat ZIP kamu ZIP-nya folder `backend/` bukan isinya. Solusi:
+```bash
+# Di VPS, pindahkan isi ke level yang benar
+mv /www/wwwroot/api.enwaysport.com/backend/* /www/wwwroot/api.enwaysport.com/
+rmdir /www/wwwroot/api.enwaysport.com/backend
+```
+
 ### CORS Error di Browser
 - Pastikan `FRONTEND_URL` di `.env` backend = URL frontend yang benar
 - Pastikan `config/cors.php` → `allowed_origins` sudah benar
@@ -520,10 +547,7 @@ chown -R www:www /www/wwwroot/api.enwaysport.com
 
 ### Tunnel Tidak Jalan
 ```bash
-# Cek log cloudflared
 journalctl -u cloudflared -f
-
-# Restart
 systemctl restart cloudflared
 ```
 
